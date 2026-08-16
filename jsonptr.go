@@ -12,11 +12,21 @@ var (
 	ErrNotFound       = errors.New("jsonptr: not found")
 )
 
+var scratch []byte
+
+func fillScratch(src []byte) json.RawMessage {
+	if cap(scratch) < len(src) {
+		scratch = make([]byte, len(src))
+	} else {
+		scratch = scratch[:len(src)]
+	}
+	copy(scratch, src)
+	return scratch
+}
+
 func Get(doc []byte, pointer string) (json.RawMessage, error) {
 	if pointer == "" {
-		out := make(json.RawMessage, len(doc))
-		copy(out, doc)
-		return out, nil
+		return fillScratch(doc), nil
 	}
 	if !strings.HasPrefix(pointer, "/") {
 		return nil, ErrInvalidPointer
@@ -36,9 +46,7 @@ func Get(doc []byte, pointer string) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make(json.RawMessage, len(raw))
-	copy(out, raw)
-	return out, nil
+	return fillScratch(raw), nil
 }
 
 func tokens(pointer string) []string {
