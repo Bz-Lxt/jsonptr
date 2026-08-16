@@ -12,21 +12,20 @@ var (
 	ErrNotFound       = errors.New("jsonptr: not found")
 )
 
-var scratch []byte
-
-func fillScratch(src []byte) json.RawMessage {
-	if cap(scratch) < len(src) {
-		scratch = make([]byte, len(src))
-	} else {
-		scratch = scratch[:len(src)]
-	}
-	copy(scratch, src)
-	return scratch
+// copyBytes returns a byte slice that owns its backing array, so callers can
+// mutate the result without affecting the input document or any other result
+// returned by Get. Each Get call must hand back an independent slice;
+// otherwise two results taken from the same document alias each other and an
+// in-place edit to one leaks into the other.
+func copyBytes(src []byte) []byte {
+	out := make([]byte, len(src))
+	copy(out, src)
+	return out
 }
 
 func Get(doc []byte, pointer string) (json.RawMessage, error) {
 	if pointer == "" {
-		return fillScratch(doc), nil
+		return copyBytes(doc), nil
 	}
 	if !strings.HasPrefix(pointer, "/") {
 		return nil, ErrInvalidPointer
@@ -46,7 +45,10 @@ func Get(doc []byte, pointer string) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return fillScratch(raw), nil
+	// json.Marshal already returns a fresh, independently owned slice; copy it
+	// anyway so the contract ("the returned slice does not alias anything")
+	// holds regardless of how node was produced.
+	return copyBytes(raw), nil
 }
 
 func tokens(pointer string) []string {
