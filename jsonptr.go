@@ -1,10 +1,12 @@
 package jsonptr
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 var (
@@ -12,7 +14,42 @@ var (
 	ErrNotFound       = errors.New("jsonptr: not found")
 )
 
+var (
+	cacheMu sync.Mutex
+	lastPtr string
+	lastDoc []byte
+	lastRaw json.RawMessage
+	cached  bool
+)
+
 func Get(doc []byte, pointer string) (json.RawMessage, error) {
+	cacheMu.Lock()
+	if cached && lastPtr == pointer && bytes.Equal(lastDoc, doc) {
+		out := make(json.RawMessage, len(lastRaw))
+		copy(out, lastRaw)
+		cacheMu.Unlock()
+		return out, nil
+	}
+	cacheMu.Unlock()
+
+	raw, err := lookup(doc, pointer)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheMu.Lock()
+	lastPtr = pointer
+	lastDoc = append([]byte(nil), doc...)
+	lastRaw = append(json.RawMessage(nil), raw...)
+	cached = true
+	cacheMu.Unlock()
+
+	out := make(json.RawMessage, len(raw))
+	copy(out, raw)
+	return out, nil
+}
+
+func lookup(doc []byte, pointer string) (json.RawMessage, error) {
 	if pointer == "" {
 		out := make(json.RawMessage, len(doc))
 		copy(out, doc)
