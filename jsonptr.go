@@ -1,6 +1,7 @@
 package jsonptr
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -76,4 +77,11 @@ func descend(node any, token string) (any, error) {
 	default:
 		return nil, ErrNotFound
 	}
+}
+
+func GetContext(ctx context.Context, doc []byte, pointer string) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return Get(doc, pointer)
 }
