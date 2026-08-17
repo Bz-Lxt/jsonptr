@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,15 +39,9 @@ func Get(doc []byte, pointer string) (json.RawMessage, error) {
 	cacheMu.Lock()
 	lastPtr = pointer
 	lastDoc = append([]byte(nil), doc...)
-	cacheMu.Unlock()
-	runtime.Gosched()
-	cacheMu.Lock()
 	lastRaw = append(json.RawMessage(nil), raw...)
-	cacheMu.Unlock()
-	runtime.Gosched()
-	cacheMu.Lock()
-	out := make(json.RawMessage, len(lastRaw))
-	copy(out, lastRaw)
+	out := make(json.RawMessage, len(raw))
+	copy(out, raw)
 	cacheMu.Unlock()
 	return out, nil
 }
